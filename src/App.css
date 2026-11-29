@@ -1,0 +1,127 @@
+
+/* =========================================
+   GERAÇÃO Z: NOVOS CAMINHOS
+   APP.CSS — TELA CHEIA REAL
+========================================= */
+
+.app {
+  position: fixed;
+
+  inset: 0;
+
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+
+  min-width: 0;
+  min-height: 0;
+
+  margin: 0;
+  padding: 0;
+
+  display: block;
+
+  overflow: hidden;
+
+  background: #08131b;
+}
+
+/* Container principal do Phaser */
+
+.phaser-stage,
+#phaser-game {
+  position: absolute;
+
+  inset: 0;
+
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 0;
+  min-height: 0;
+
+  max-width: none;
+  max-height: none;
+
+  margin: 0;
+  padding: 0;
+
+  overflow: hidden;
+
+  background: #08131b;
+}
+
+/* =========================================
+   CANVAS
+========================================= */
+
+.phaser-stage canvas,
+#phaser-game canvas {
+  position: absolute !important;
+
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+
+  display: block !important;
+
+  /* Preenchimento total da janela */
+
+  width: 100% !important;
+  height: 100% !important;
+
+  min-width: 100% !important;
+  min-height: 100% !important;
+
+  max-width: none !important;
+  max-height: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  border: none !important;
+  border-radius: 0 !important;
+
+  outline: none !important;
+  box-shadow: none !important;
+
+  transform: none !important;
+
+  /* Mantém a aparência dos pixels */
+
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+
+  object-fit: fill;
+
+  touch-action: none;
+}
+
+/* =========================================
+   RESPONSIVIDADE
+========================================= */
+
+@media (max-width: 768px) {
+  .app,
+  .phaser-stage,
+  #phaser-game {
+    width: 100%;
+    height: 100%;
+  }
+
+  .phaser-stage canvas,
+  #phaser-game canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+
+@media (orientation: landscape) {
+  .app {
+    width: 100vw;
+    height: 100dvh;
+  }
+}
