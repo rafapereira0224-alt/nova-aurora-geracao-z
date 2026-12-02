@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import Player from "../entities/Player";
+import ResponsiveMenus from "./ResponsiveMenus";
 
 // ==========================================
 // GERAÇÃO Z: NOVOS CAMINHOS

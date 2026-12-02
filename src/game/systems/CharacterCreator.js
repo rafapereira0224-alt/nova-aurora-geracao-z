@@ -6,18 +6,20 @@ import Player, {
 } from "../entities/Player";
 
 // ==========================================
-// NOVA AURORA — CRIADOR DE PERSONAGENS
-// VERSÃO 1.1 — CONTROLES CORRIGIDOS
+// NOVA AURORA — GERAÇÃO Z
+// CRIADOR DE PERSONAGENS RESPONSIVO V1.2
 // ==========================================
 
 const C = {
   background: 0x071722,
   panel: 0x122e3e,
   card: 0x1b4050,
+  alternate: 0x153340,
   hover: 0x2a6170,
   border: 0x5b9c91,
   mint: 0x79d6b1,
   gold: 0xffe1a3,
+  preview: 0x0c2432,
 };
 
 const CATEGORIES = [
@@ -29,6 +31,9 @@ const CATEGORIES = [
   { key: "accessory", label: "ACESSÓRIO" },
   { key: "backpack", label: "MOCHILA" },
 ];
+
+const clamp = (value, minimum, maximum) =>
+  Math.max(minimum, Math.min(maximum, value));
 
 export default class CharacterCreator {
   constructor(scene, onConfirm = null) {
@@ -42,9 +47,8 @@ export default class CharacterCreator {
     this.appearance = Player.loadAppearance();
     this.previewDirection = "down";
 
-    this.optionTexts = {};
     this.buttons = [];
-
+    this.optionTexts = {};
     this.hoveredButton = null;
 
     this.handlePointerDown =
@@ -56,6 +60,9 @@ export default class CharacterCreator {
     this.handlePointerOut =
       this.handlePointerOut.bind(this);
 
+    this.handleResize =
+      this.handleResize.bind(this);
+
     this.handleShutdown =
       this.handleShutdown.bind(this);
 
@@ -65,9 +72,85 @@ export default class CharacterCreator {
     );
   }
 
-  // ==========================================
-  // TEXTO
-  // ==========================================
+  // ========================================
+  // DIMENSÕES DA TELA
+  // ========================================
+
+  getLayout() {
+    const W = this.scene.scale.width;
+    const H = this.scene.scale.height;
+
+    const compact = H < 540;
+
+    const margin = clamp(
+      Math.min(W, H) * 0.025,
+      8,
+      24
+    );
+
+    const panel = {
+      x: margin,
+      y: margin,
+      w: W - margin * 2,
+      h: H - margin * 2,
+    };
+
+    const inner = clamp(
+      W * 0.022,
+      12,
+      30
+    );
+
+    const left = panel.x + inner;
+    const right = panel.x + panel.w - inner;
+
+    const contentW = right - left;
+    const gap = compact ? 12 : 22;
+
+    const previewW = clamp(
+      contentW * 0.37,
+      180,
+      410
+    );
+
+    const optionsX = left + previewW + gap;
+    const optionsW = Math.max(
+      220,
+      right - optionsX
+    );
+
+    const headerH = compact ? 76 : 116;
+
+    const footerH = compact ? 48 : 70;
+
+    const contentTop = panel.y + headerH;
+    const contentBottom =
+      panel.y + panel.h - footerH;
+
+    const contentH =
+      contentBottom - contentTop;
+
+    return {
+      W,
+      H,
+      compact,
+      panel,
+      left,
+      right,
+      contentW,
+      previewW,
+      optionsX,
+      optionsW,
+      contentTop,
+      contentBottom,
+      contentH,
+      centerX: W / 2,
+    };
+  }
+
+  // ========================================
+  // ELEMENTOS VISUAIS
+  // ========================================
 
   text(
     x,
@@ -81,13 +164,48 @@ export default class CharacterCreator {
       fontSize: `${size}px`,
       fontStyle: "bold",
       color,
-      resolution: 3,
+      resolution: 2,
     });
   }
 
-  // ==========================================
-  // CRIAR BOTÃO
-  // ==========================================
+  addToContainer(...objects) {
+    this.container.add(objects);
+
+    return objects;
+  }
+
+  rectangle(
+    x,
+    y,
+    width,
+    height,
+    color,
+    stroke = null,
+    strokeWidth = 2
+  ) {
+    const rectangle = this.scene.add.rectangle(
+      x,
+      y,
+      width,
+      height,
+      color
+    );
+
+    if (stroke !== null) {
+      rectangle.setStrokeStyle(
+        strokeWidth,
+        stroke
+      );
+    }
+
+    this.container.add(rectangle);
+
+    return rectangle;
+  }
+
+  // ========================================
+  // CRIAÇÃO DE BOTÕES
+  // ========================================
 
   createButton(
     x,
@@ -96,35 +214,26 @@ export default class CharacterCreator {
     h,
     label,
     callback,
-    primary = false
+    primary = false,
+    fontSize = 12
   ) {
-    const s = this.scene;
-
-    const background = s.add
-      .rectangle(
-        x,
-        y,
-        w,
-        h,
-        primary ? 0x28765c : C.card
-      )
-      .setStrokeStyle(
-        2,
-        primary ? C.gold : C.border
-      );
+    const background = this.rectangle(
+      x,
+      y,
+      w,
+      h,
+      primary ? 0x28765c : C.card,
+      primary ? C.gold : C.border
+    );
 
     const title = this.text(
       x,
       y,
       label,
-      12,
-      "#ffffff"
+      fontSize
     ).setOrigin(0.5);
 
-    this.container.add([
-      background,
-      title,
-    ]);
+    this.container.add(title);
 
     const button = {
       x,
@@ -142,13 +251,11 @@ export default class CharacterCreator {
     return button;
   }
 
-  // ==========================================
-  // IDENTIFICAR BOTÃO PELO MOUSE
-  // ==========================================
+  // ========================================
+  // IDENTIFICAR BOTÃO
+  // ========================================
 
   getButtonAt(x, y) {
-    // Percorre de trás para frente para
-    // priorizar o último botão desenhado.
     for (
       let i = this.buttons.length - 1;
       i >= 0;
@@ -156,17 +263,11 @@ export default class CharacterCreator {
     ) {
       const button = this.buttons[i];
 
-      const left = button.x - button.w / 2;
-      const right = button.x + button.w / 2;
-
-      const top = button.y - button.h / 2;
-      const bottom = button.y + button.h / 2;
-
       if (
-        x >= left &&
-        x <= right &&
-        y >= top &&
-        y <= bottom
+        x >= button.x - button.w / 2 &&
+        x <= button.x + button.w / 2 &&
+        y >= button.y - button.h / 2 &&
+        y <= button.y + button.h / 2
       ) {
         return button;
       }
@@ -175,21 +276,21 @@ export default class CharacterCreator {
     return null;
   }
 
-  // ==========================================
-  // VISUAL DO HOVER
-  // ==========================================
+  // ========================================
+  // HOVER DOS BOTÕES
+  // ========================================
 
   setButtonHover(button, active) {
     if (!button) return;
 
-    const background = button.background;
-    const title = button.title;
-
-    if (!background?.active || !title?.active) {
+    if (
+      !button.background?.active ||
+      !button.title?.active
+    ) {
       return;
     }
 
-    background.setFillStyle(
+    button.background.setFillStyle(
       active
         ? button.primary
           ? 0x369675
@@ -199,7 +300,7 @@ export default class CharacterCreator {
           : C.card
     );
 
-    background.setStrokeStyle(
+    button.background.setStrokeStyle(
       2,
       active
         ? C.gold
@@ -208,14 +309,10 @@ export default class CharacterCreator {
           : C.border
     );
 
-    title.setColor(
+    button.title.setColor(
       active ? "#fff0c5" : "#ffffff"
     );
   }
-
-  // ==========================================
-  // MOVER O MOUSE
-  // ==========================================
 
   handlePointerMove(pointer) {
     if (!this.visible) return;
@@ -259,10 +356,6 @@ export default class CharacterCreator {
     );
   }
 
-  // ==========================================
-  // DETECTAR CLIQUE
-  // ==========================================
-
   handlePointerDown(pointer) {
     if (!this.visible) return;
 
@@ -273,16 +366,24 @@ export default class CharacterCreator {
 
     if (!button) return;
 
-    if (
-      typeof button.callback === "function"
-    ) {
+    if (typeof button.callback === "function") {
       button.callback();
     }
   }
 
-  // ==========================================
+  // ========================================
+  // REDESENHAR AO REDIMENSIONAR
+  // ========================================
+
+  handleResize() {
+    if (!this.visible) return;
+
+    this.render();
+  }
+
+  // ========================================
   // ABRIR PERSONALIZAÇÃO
-  // ==========================================
+  // ========================================
 
   open() {
     if (this.visible) return;
@@ -297,288 +398,6 @@ export default class CharacterCreator {
     this.appearance = Player.loadAppearance();
 
     const s = this.scene;
-
-    this.container = s.add
-      .container(0, 0)
-      .setScrollFactor(0)
-      .setDepth(1000);
-
-    // ========================================
-    // FUNDO PRINCIPAL
-    // ========================================
-
-    const overlay = s.add.rectangle(
-      400,
-      300,
-      800,
-      600,
-      C.background,
-      0.98
-    );
-
-    const shadow = s.add.rectangle(
-      404,
-      304,
-      744,
-      548,
-      0x000000,
-      0.4
-    );
-
-    const panel = s.add
-      .rectangle(
-        400,
-        296,
-        744,
-        548,
-        C.panel
-      )
-      .setStrokeStyle(3, C.mint);
-
-    const accent = s.add.rectangle(
-      400,
-      24,
-      740,
-      5,
-      C.gold
-    );
-
-    this.container.add([
-      overlay,
-      shadow,
-      panel,
-      accent,
-    ]);
-
-    // ========================================
-    // CABEÇALHO
-    // ========================================
-
-    const title = this.text(
-      400,
-      54,
-      "CRIE SEU PERSONAGEM",
-      24,
-      "#ffe1a3"
-    ).setOrigin(0.5);
-
-    const subtitle = this.text(
-      400,
-      87,
-      "Sua história começa com você.",
-      12,
-      "#a6d8c8"
-    ).setOrigin(0.5);
-
-    this.container.add([
-      title,
-      subtitle,
-    ]);
-
-    // ========================================
-    // PAINEL DA PRÉVIA
-    // ========================================
-
-    const previewPanel = s.add
-      .rectangle(
-        215,
-        313,
-        298,
-        390,
-        0x0c2432
-      )
-      .setStrokeStyle(2, C.border);
-
-    const previewTitle = this.text(
-      215,
-      140,
-      "SEU PROTAGONISTA",
-      13,
-      "#ffe1a3"
-    ).setOrigin(0.5);
-
-    const platform = s.add.rectangle(
-      215,
-      438,
-      200,
-      35,
-      0x275565
-    );
-
-    const platformTop = s.add.ellipse(
-      215,
-      422,
-      200,
-      32,
-      0x367f83
-    );
-
-    this.container.add([
-      previewPanel,
-      previewTitle,
-      platform,
-      platformTop,
-    ]);
-
-    // ========================================
-    // PERSONAGEM EM TEMPO REAL
-    // ========================================
-
-    this.preview = new Player(
-      s,
-      215,
-      419
-    );
-
-    this.preview.setScale(2.7);
-
-    this.preview.direction = "down";
-
-    this.preview.setAppearance(
-      this.appearance,
-      false
-    );
-
-    this.preview.draw();
-
-    this.container.add(this.preview);
-
-    // ========================================
-    // BOTÕES DE ROTAÇÃO
-    // ========================================
-
-    this.createButton(
-      157,
-      475,
-      91,
-      32,
-      "◀ GIRAR",
-      () => this.rotatePreview(-1)
-    );
-
-    this.createButton(
-      272,
-      475,
-      91,
-      32,
-      "GIRAR ▶",
-      () => this.rotatePreview(1)
-    );
-
-    // ========================================
-    // CATEGORIAS
-    // ========================================
-
-    const customizationTitle = this.text(
-      557,
-      139,
-      "PERSONALIZAÇÃO",
-      14,
-      "#ffe1a3"
-    ).setOrigin(0.5);
-
-    this.container.add(
-      customizationTitle
-    );
-
-    CATEGORIES.forEach(
-      (category, index) => {
-        const y = 179 + index * 45;
-
-        const row = s.add.rectangle(
-          557,
-          y,
-          354,
-          41,
-          index % 2 === 0
-            ? 0x183948
-            : 0x153340
-        );
-
-        const label = this.text(
-          477,
-          y - 14,
-          category.label,
-          9,
-          "#a7d6c7"
-        ).setOrigin(0.5);
-
-        const value = this.text(
-          557,
-          y + 7,
-          "",
-          12,
-          "#ffffff"
-        ).setOrigin(0.5);
-
-        this.optionTexts[category.key] =
-          value;
-
-        this.container.add([
-          row,
-          label,
-          value,
-        ]);
-
-        // Seta esquerda.
-        this.createButton(
-          421,
-          y + 8,
-          30,
-          28,
-          "◀",
-          () => this.changeOption(
-            category.key,
-            -1
-          )
-        );
-
-        // Seta direita.
-        this.createButton(
-          691,
-          y + 8,
-          30,
-          28,
-          "▶",
-          () => this.changeOption(
-            category.key,
-            1
-          )
-        );
-      }
-    );
-
-    // ========================================
-    // RODAPÉ
-    // ========================================
-
-    const footer = this.text(
-      400,
-      536,
-      "Escolha um visual que combine com você!",
-      11,
-      "#b8dfd3"
-    ).setOrigin(0.5);
-
-    this.container.add(footer);
-
-    // ========================================
-    // SALVAR
-    // ========================================
-
-    this.createButton(
-      400,
-      555,
-      280,
-      37,
-      "SALVAR PERSONAGEM",
-      () => this.confirm(),
-      true
-    );
-
-    // ========================================
-    // REGISTRAR EVENTOS DO MOUSE
-    // ========================================
 
     s.input.on(
       "pointerdown",
@@ -595,12 +414,418 @@ export default class CharacterCreator {
       this.handlePointerOut
     );
 
+    s.scale.on(
+      "resize",
+      this.handleResize
+    );
+
+    this.render();
+  }
+
+  // ========================================
+  // CONSTRUIR A INTERFACE RESPONSIVA
+  // ========================================
+
+  render() {
+    if (!this.visible) return;
+
+    this.container?.destroy(true);
+
+    this.container = null;
+    this.preview = null;
+
+    this.buttons = [];
+    this.optionTexts = {};
+    this.hoveredButton = null;
+
+    const s = this.scene;
+    const L = this.getLayout();
+
+    const {
+      W,
+      H,
+      compact,
+      panel,
+      left,
+      previewW,
+      optionsX,
+      optionsW,
+      contentTop,
+      contentH,
+      centerX,
+    } = L;
+
+    this.container = s.add
+      .container(0, 0)
+      .setScrollFactor(0)
+      .setDepth(1000);
+
+    // ======================================
+    // FUNDO
+    // ======================================
+
+    this.rectangle(
+      W / 2,
+      H / 2,
+      W,
+      H,
+      C.background
+    );
+
+    this.rectangle(
+      W / 2,
+      H / 2,
+      panel.w,
+      panel.h,
+      C.panel,
+      C.mint,
+      3
+    );
+
+    this.rectangle(
+      centerX,
+      panel.y + 3,
+      panel.w - 6,
+      5,
+      C.gold
+    );
+
+    // ======================================
+    // CABEÇALHO
+    // ======================================
+
+    const titleY =
+      panel.y + (compact ? 25 : 41);
+
+    const subtitleY =
+      panel.y + (compact ? 51 : 76);
+
+    const title = this.text(
+      centerX,
+      titleY,
+      "CRIE SEU PERSONAGEM",
+      compact ? 21 : 30,
+      "#ffe1a3"
+    ).setOrigin(0.5);
+
+    const subtitle = this.text(
+      centerX,
+      subtitleY,
+      "Sua história começa com você.",
+      compact ? 11 : 14,
+      "#a6d8c8"
+    ).setOrigin(0.5);
+
+    this.addToContainer(title, subtitle);
+
+    // ======================================
+    // PAINEL DO PERSONAGEM
+    // ======================================
+
+    const previewX = left + previewW / 2;
+    const previewY =
+      contentTop + contentH / 2;
+
+    this.rectangle(
+      previewX,
+      previewY,
+      previewW,
+      contentH,
+      C.preview,
+      C.border
+    );
+
+    const previewTitle = this.text(
+      previewX,
+      contentTop + (compact ? 17 : 25),
+      "SEU PROTAGONISTA",
+      compact ? 11 : 15,
+      "#ffe1a3"
+    ).setOrigin(0.5);
+
+    this.container.add(previewTitle);
+
+    // Plataforma.
+    const platformY =
+      contentTop +
+      contentH * (compact ? 0.76 : 0.77);
+
+    const platformW = Math.min(
+      previewW * 0.66,
+      220
+    );
+
+    const platform = s.add.rectangle(
+      previewX,
+      platformY + 8,
+      platformW,
+      compact ? 22 : 34,
+      0x275565
+    );
+
+    const platformTop = s.add.ellipse(
+      previewX,
+      platformY,
+      platformW,
+      compact ? 18 : 29,
+      0x367f83
+    );
+
+    this.addToContainer(
+      platform,
+      platformTop
+    );
+
+    // ======================================
+    // PERSONAGEM
+    // ======================================
+
+    const availablePreviewHeight =
+      contentH * 0.56;
+
+    const previewScale = clamp(
+      availablePreviewHeight / 100,
+      1.35,
+      3.2
+    );
+
+    const playerY =
+      platformY + (compact ? 0 : 2);
+
+    this.preview = new Player(
+      s,
+      previewX,
+      playerY
+    );
+
+    this.preview.setScale(previewScale);
+
+    this.preview.direction =
+      this.previewDirection;
+
+    this.preview.setAppearance(
+      this.appearance,
+      false
+    );
+
+    this.preview.draw();
+
+    this.container.add(this.preview);
+
+    // ======================================
+    // BOTÕES DE ROTAÇÃO
+    // ======================================
+
+    const rotateY =
+      contentTop + contentH -
+      (compact ? 21 : 30);
+
+    const rotateW = Math.min(
+      110,
+      (previewW - 26) / 2
+    );
+
+    const rotateOffset =
+      rotateW / 2 + 6;
+
+    this.createButton(
+      previewX - rotateOffset,
+      rotateY,
+      rotateW,
+      compact ? 27 : 35,
+      "◀ GIRAR",
+      () => this.rotatePreview(-1),
+      false,
+      compact ? 10 : 12
+    );
+
+    this.createButton(
+      previewX + rotateOffset,
+      rotateY,
+      rotateW,
+      compact ? 27 : 35,
+      "GIRAR ▶",
+      () => this.rotatePreview(1),
+      false,
+      compact ? 10 : 12
+    );
+
+    // ======================================
+    // ÁREA DE PERSONALIZAÇÃO
+    // ======================================
+
+    const optionsCenterX =
+      optionsX + optionsW / 2;
+
+    const customizationTitle = this.text(
+      optionsCenterX,
+      contentTop + (compact ? 11 : 20),
+      "PERSONALIZAÇÃO",
+      compact ? 12 : 17,
+      "#ffe1a3"
+    ).setOrigin(0.5);
+
+    this.container.add(
+      customizationTitle
+    );
+
+    const rowsTop =
+      contentTop + (compact ? 27 : 45);
+
+    const rowsBottom =
+      contentTop + contentH - 4;
+
+    const rowsAvailable =
+      rowsBottom - rowsTop;
+
+    const rowStep =
+      rowsAvailable / CATEGORIES.length;
+
+    const rowH = Math.max(
+      23,
+      rowStep - (compact ? 2 : 5)
+    );
+
+    const arrowW = compact ? 30 : 38;
+    const arrowH = clamp(
+      rowH - 4,
+      23,
+      36
+    );
+
+    CATEGORIES.forEach(
+      (category, index) => {
+        const y =
+          rowsTop +
+          index * rowStep +
+          rowStep / 2;
+
+        this.rectangle(
+          optionsCenterX,
+          y,
+          optionsW,
+          rowH,
+          index % 2 === 0
+            ? 0x183948
+            : C.alternate
+        );
+
+        // Seta esquerda.
+        const leftArrowX =
+          optionsX + arrowW / 2 + 7;
+
+        // Seta direita.
+        const rightArrowX =
+          optionsX + optionsW -
+          arrowW / 2 - 7;
+
+        // Textos centrais.
+        const labelY = y -
+          (compact ? 7 : 11);
+
+        const valueY = y +
+          (compact ? 6 : 9);
+
+        const label = this.text(
+          optionsCenterX,
+          labelY,
+          category.label,
+          compact ? 8 : 10,
+          "#a7d6c7"
+        ).setOrigin(0.5);
+
+        const value = this.text(
+          optionsCenterX,
+          valueY,
+          "",
+          compact ? 10 : 13,
+          "#ffffff"
+        ).setOrigin(0.5);
+
+        this.optionTexts[category.key] =
+          value;
+
+        this.addToContainer(
+          label,
+          value
+        );
+
+        this.createButton(
+          leftArrowX,
+          y,
+          arrowW,
+          arrowH,
+          "◀",
+          () => this.changeOption(
+            category.key,
+            -1
+          ),
+          false,
+          compact ? 11 : 14
+        );
+
+        this.createButton(
+          rightArrowX,
+          y,
+          arrowW,
+          arrowH,
+          "▶",
+          () => this.changeOption(
+            category.key,
+            1
+          ),
+          false,
+          compact ? 11 : 14
+        );
+      }
+    );
+
+    // ======================================
+    // RODAPÉ
+    // ======================================
+
+    const footerTextY =
+      panel.y + panel.h -
+      (compact ? 37 : 55);
+
+    const footer = this.text(
+      centerX,
+      footerTextY,
+      "Escolha um visual que combine com você!",
+      compact ? 9 : 12,
+      "#b8dfd3"
+    ).setOrigin(0.5);
+
+    this.container.add(footer);
+
+    // ======================================
+    // SALVAR PERSONAGEM
+    // ======================================
+
+    const saveY =
+      panel.y + panel.h -
+      (compact ? 17 : 26);
+
+    this.createButton(
+      centerX,
+      saveY,
+      Math.min(
+        compact ? 250 : 325,
+        panel.w * 0.55
+      ),
+      compact ? 29 : 42,
+      "SALVAR PERSONAGEM",
+      () => this.confirm(),
+      true,
+      compact ? 11 : 14
+    );
+
     this.updateOptions();
   }
 
-  // ==========================================
+  // ========================================
   // MUDAR OPÇÃO
-  // ==========================================
+  // ========================================
 
   changeOption(category, direction) {
     if (!this.visible) return;
@@ -627,7 +852,7 @@ export default class CharacterCreator {
     this.appearance[category] =
       options[nextIndex].id;
 
-    this.preview.setAppearance(
+    this.preview?.setAppearance(
       this.appearance,
       false
     );
@@ -635,16 +860,16 @@ export default class CharacterCreator {
     this.updateOptions();
   }
 
-  // ==========================================
+  // ========================================
   // ATUALIZAR NOMES DAS OPÇÕES
-  // ==========================================
+  // ========================================
 
   updateOptions() {
     for (const category of CATEGORIES) {
       const options =
         PLAYER_CUSTOMIZATION[category.key];
 
-      const selected = options.find(
+      const selected = options?.find(
         (option) =>
           option.id ===
           this.appearance[category.key]
@@ -658,9 +883,9 @@ export default class CharacterCreator {
     }
   }
 
-  // ==========================================
-  // GIRAR PRÉVIA
-  // ==========================================
+  // ========================================
+  // GIRAR PERSONAGEM
+  // ========================================
 
   rotatePreview(direction) {
     if (!this.preview) return;
@@ -693,9 +918,9 @@ export default class CharacterCreator {
     this.preview.draw();
   }
 
-  // ==========================================
+  // ========================================
   // SALVAR PERSONAGEM
-  // ==========================================
+  // ========================================
 
   confirm() {
     if (!this.visible) return;
@@ -714,9 +939,9 @@ export default class CharacterCreator {
     }
   }
 
-  // ==========================================
+  // ========================================
   // FECHAR CRIADOR
-  // ==========================================
+  // ========================================
 
   close() {
     if (!this.visible) return;
@@ -725,7 +950,6 @@ export default class CharacterCreator {
 
     const s = this.scene;
 
-    // Remove os eventos registrados.
     s.input.off(
       "pointerdown",
       this.handlePointerDown
@@ -741,11 +965,15 @@ export default class CharacterCreator {
       this.handlePointerOut
     );
 
+    s.scale.off(
+      "resize",
+      this.handleResize
+    );
+
     s.input.setDefaultCursor(
       "default"
     );
 
-    // Destrói a interface.
     this.container?.destroy(true);
 
     this.container = null;
@@ -756,9 +984,9 @@ export default class CharacterCreator {
     this.hoveredButton = null;
   }
 
-  // ==========================================
-  // LIMPEZA AO ENCERRAR A CENA
-  // ==========================================
+  // ========================================
+  // LIMPEZA
+  // ========================================
 
   handleShutdown() {
     this.close();

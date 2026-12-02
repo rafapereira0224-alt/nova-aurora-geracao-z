@@ -783,8 +783,10 @@ export default class WorldMapSystem {
     if (!this.visible) return;
 
     // Coordenadas do mouse na tela do jogo.
-    const mouseX = pointer.x;
-    const mouseY = pointer.y;
+    const { x: mouseX, y: mouseY } = ResponsiveMenus.toLocal(
+      this.scene,
+      pointer,
+    );
 
     // Área do botão X:
     // Centro: (731, 61)

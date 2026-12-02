@@ -1,7 +1,7 @@
 
 /* =========================================
-   GERAÇÃO Z: NOVOS CAMINHOS
-   INDEX.CSS — FULLSCREEN
+   NOVA AURORA — GERAÇÃO Z
+   INDEX.CSS — GLOBAL V1.1
 ========================================= */
 
 :root {
@@ -12,7 +12,7 @@
     sans-serif;
 
   color: #ffffff;
-  background-color: #08131b;
+  background: #08131b;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -20,6 +20,10 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* =========================================
+   RESET GLOBAL
+========================================= */
 
 *,
 *::before,
@@ -35,6 +39,8 @@ html {
   padding: 0;
 
   overflow: hidden;
+
+  background: #08131b;
 }
 
 body {
@@ -47,31 +53,51 @@ body {
   overflow: hidden;
 
   background: #08131b;
+
+  overscroll-behavior: none;
 }
 
+/* =========================================
+   REACT ROOT
+========================================= */
+
 #root {
+  position: relative;
+
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
 
   min-width: 0;
   min-height: 0;
 
-  max-width: none;
-  max-height: none;
-
   margin: 0;
   padding: 0;
 
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
   overflow: hidden;
+
+  background: #08131b;
 }
+
+/* =========================================
+   CANVAS
+========================================= */
 
 canvas {
   display: block;
+
   image-rendering: pixelated;
+
   touch-action: none;
 }
+
+/* =========================================
+   ELEMENTOS GERAIS
+========================================= */
 
 button,
 input,
@@ -79,11 +105,52 @@ textarea {
   font: inherit;
 }
 
+button {
+  cursor: pointer;
+}
+
+/* =========================================
+   DISPOSITIVOS MÓVEIS
+========================================= */
+
 @media (max-width: 768px) {
   html,
   body,
   #root {
     width: 100%;
     height: 100%;
+    height: 100dvh;
+  }
+}
+
+/* =========================================
+   MODO PAISAGEM
+========================================= */
+
+@media (orientation: landscape) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+  }
+}
+
+/* =========================================
+   SEGURANÇA PARA TOUCHSCREEN
+========================================= */
+
+@media (pointer: coarse) {
+  body {
+    overscroll-behavior: none;
+  }
+
+  canvas {
+    touch-action: none;
+
+    -webkit-touch-callout: none;
+
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
